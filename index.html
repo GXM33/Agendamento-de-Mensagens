@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Agendador de Mensagens WhatsApp</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f9f9f9;
+      margin: 0; padding: 0;
+    }
+    .container {
+      max-width: 600px; margin: auto; padding: 24px;
+      background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #0001;
+      margin-top: 40px;
+    }
+    h1 { text-align: center; }
+    label { display: block; margin-top: 16px; font-weight: bold; }
+    input, textarea, button {
+      width: 100%;
+      padding: 8px; margin-top: 8px;
+      border: 1px solid #ccc; border-radius: 4px;
+      box-sizing: border-box; font-size: 1rem;
+    }
+    .actions {
+      display: flex; gap: 8px; justify-content: flex-end;
+    }
+    .history-list {
+      margin-top: 32px;
+    }
+    .message-card {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      background: #f3f3f3; border: 1px solid #eee;
+      padding: 12px; border-radius: 6px; margin-bottom: 12px;
+    }
+    .message-info {
+      flex: 1;
+      font-size: 0.95rem;
+    }
+    .btn-view, .btn-delete {
+      padding: 6px 12px;
+      border: none; border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-view { background: #00c853; color: #fff; }
+    .btn-delete { background: #d50000; color: #fff; margin-left: 8px; }
+    #modal {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: #0007; display: none; align-items: center; justify-content: center;
+    }
+    #modal-content {
+      background: #fff; padding: 24px; border-radius: 8px;
+      min-width: 320px; max-width: 90%;
+    }
+    #close-modal {
+      margin-top: 16px; background: #00c853; color: #fff;
+      border: none; padding: 8px 16px; border-radius: 4px;
+      cursor: pointer;
+      float: right;
+    }
+    #exportJSON {
+      float: right;
+      background: #1565c0;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: -8px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Agende Mensagens WhatsApp</h1>
+    <!-- Formulário de agendamento -->
+    <form id="scheduleForm">
+      <label>Números de WhatsApp (separados por vírgula, com DDI):</label>
+      <input type="text" id="numbers" required placeholder="+55999999999, +5588776655">
+      <label>Mensagem:</label>
+      <textarea id="message" required rows="3"></textarea>
+      <label>Data:</label>
+      <input type="date" id="date" required>
+      <label>Hora:</label>
+      <input type="time" id="time" required>
+      <button type="submit">Agendar</button>
+    </form>
+
+    <!-- Histórico de mensagens agendadas -->
+    <div class="history-list" id="historyList">
+      <h2>Histórico de Mensagens Agendadas 
+        <button id="exportJSON">Exportar para JSON</button>
+      </h2>
+      <div id="history"></div>
+    </div>
+  </div>
+
+  <!-- Modal de visualização -->
+  <div id="modal">
+    <div id="modal-content">
+      <div id="modal-message"></div>
+      <button id="close-modal">Fechar</button>
+    </div>
+  </div>
+
+  <script>
+    // Utiliza localStorage para histórico simples
+    function getHistory() {
+      return JSON.parse(localStorage.getItem('whatsappSchedulerHistory') || '[]');
+    }
+    function setHistory(history) {
+      localStorage.setItem('whatsappSchedulerHistory', JSON.stringify(history));
+    }
+
+    function renderHistory() {
+      const historyDiv = document.getElementById('history');
+      const history = getHistory();
+      historyDiv.innerHTML = '';
+      if (history.length === 0) {
+        historyDiv.innerHTML = '<p>Nenhuma mensagem agendada.</p>';
+        return;
+      }
+      history.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'message-card';
+
+        const info = document.createElement('div');
+        info.className = 'message-info';
+        info.innerHTML = `
+          <strong>Para:</strong> ${item.numbers.join(', ')}<br>
+          <strong>Mensagem:</strong> ${item.message.slice(0, 40).replace(/\n/g,' ')}${item.message.length > 40 ? '...' : ''}
+          <br><strong>Quando:</strong> ${item.date} ${item.time}
+        `;
+        card.appendChild(info);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        // Botão visualizar
+        const viewBtn = document.createElement('button');
+        viewBtn.className = 'btn-view';
+        viewBtn.textContent = 'Ver Mensagem';
+        viewBtn.onclick = () => showModal(item);
+        actions.appendChild(viewBtn);
+
+        // Botão excluir
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-delete';
+        delBtn.textContent = 'Excluir';
+        delBtn.onclick = () => {
+          if (confirm('Excluir esta mensagem agendada?')) {
+            history.splice(idx, 1);
+            setHistory(history);
+            renderHistory();
+          }
+        };
+        actions.appendChild(delBtn);
+
+        card.appendChild(actions);
+        historyDiv.appendChild(card);
+      });
+    }
+
+    function showModal(item) {
+      document.getElementById('modal-message').innerHTML = `
+        <strong>Para:</strong> ${item.numbers.join(', ')}<br>
+        <strong>Mensagem:</strong><br><pre>${item.message}</pre>
+        <strong>Quando:</strong> ${item.date} ${item.time}
+      `;
+      document.getElementById('modal').style.display = 'flex';
+    }
+
+    document.getElementById('close-modal').onclick = function() {
+      document.getElementById('modal').style.display = 'none';
+    };
+
+    document.getElementById('scheduleForm').onsubmit = function(e) {
+      e.preventDefault();
+      const numbers = document.getElementById('numbers').value.split(',').map(n => n.trim()).filter(n => n.length > 6);
+      const message = document.getElementById('message').value.trim();
+      const date = document.getElementById('date').value;
+      const time = document.getElementById('time').value;
+
+      if (!numbers.length || !message || !date || !time) {
+        alert('Preencha todos os campos corretamente!');
+        return;
+      }
+
+      // Salva no histórico
+      const history = getHistory();
+      history.push({ numbers, message, date, time });
+      setHistory(history);
+      renderHistory();
+      // Limpa o form
+      document.getElementById('scheduleForm').reset();
+      alert('Mensagem agendada!');
+    };
+
+    // Exportar histórico para JSON compatível com Python
+    document.getElementById('exportJSON').onclick = function() {
+      const history = getHistory().map(item => ({
+        numbers: item.numbers,
+        message: item.message,
+        date: item.date,
+        time: item.time
+      }));
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(history, null, 2));
+      const dlAnchorElem = document.createElement('a');
+      dlAnchorElem.setAttribute('href', dataStr);
+      dlAnchorElem.setAttribute('download', 'agendamentos.json');
+      dlAnchorElem.click();
+    };
+
+    // Renderiza ao carregar
+    renderHistory();
+  </script>
+</body>
+</html>
